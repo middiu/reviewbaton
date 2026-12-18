@@ -1,0 +1,98 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { execa } from "execa";
+import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const fake = path.join(root, "tests/fakes/agent.mjs");
+const cli = path.join(root, "dist/cli.js");
+
+async function setupProject() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rb-loop-"));
+  const bin = path.join(dir, "bin");
+  await fs.mkdir(bin);
+  for (const name of ["claude", "copilot"]) {
+    const target = path.join(bin, name);
+    await fs.writeFile(target, `#!/usr/bin/env bash\nexec node ${JSON.stringify(fake)} "$@"\n`);
+    await fs.chmod(target, 0o755);
+  }
+  await execa("git", ["init"], { cwd: dir });
+  await execa("git", ["config", "user.email", "test@example.com"], { cwd: dir });
+  await execa("git", ["config", "user.name", "Test"], { cwd: dir });
+  await fs.writeFile(path.join(dir, "README.md"), "sample\n");
+  await execa("git", ["add", "README.md"], { cwd: dir });
+  await execa("git", ["commit", "-m", "init"], { cwd: dir });
+  return { dir, bin };
+}
+
+async function runLoop(dir: string, bin: string, extra: string[], env: Record<string, string> = {}) {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "rb-home-"));
+  return execa(
+    process.execPath,
+    [
+      cli,
+      "run",
+      "--cwd",
+      dir,
+      "--developer",
+      "claude",
+      "--reviewer",
+      "copilot",
+      "--plain",
+      "--yes",
+      "--no-update",
+      ...extra,
+    ],
+    {
+      cwd: root,
+      reject: false,
+      env: {
+        ...process.env,
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        REVIEWBATON_HOME: home,
+        REVIEWBATON_NO_UPDATE: "1",
+        CI: "true",
+        ...env,
+      },
+    },
+  );
+}
+
+describe("orchestrator loop", () => {
+  it("runs a fake developer and reviewer through to done", async () => {
+    const { dir, bin } = await setupProject();
+    const run = await runLoop(dir, bin, ["--until", "done"], { FAKE_REVIEW: "clean" });
+    if (run.exitCode !== 0) {
+      console.error(run.stdout);
+      console.error(run.stderr);
+    }
+    expect(run.exitCode).toBe(0);
+    const handoff = await fs.readFile(path.join(dir, "HANDOFF.md"), "utf8");
+    expect(handoff).toContain("status: done");
+    expect(run.stdout).toContain("reviewbaton");
+  }, 60_000);
+
+  it("fails when the reviewer edits application source", async () => {
+    const { dir, bin } = await setupProject();
+    const run = await runLoop(dir, bin, [], { FAKE_REVIEWER_EDIT: "1", FAKE_REVIEW: "clean" });
+    expect(run.exitCode).not.toBe(0);
+    expect(`${run.stdout}\n${run.stderr}`).toMatch(/reviewer changed application source|validation/i);
+  }, 60_000);
+
+  it("times out a hung agent", async () => {
+    const { dir, bin } = await setupProject();
+    const run = await runLoop(dir, bin, ["--timeout", "1s"], { FAKE_SLEEP_MS: "5000" });
+    expect(run.exitCode).not.toBe(0);
+    expect(`${run.stdout}\n${run.stderr}`).toMatch(/timed out/i);
+  }, 60_000);
+
+  it("prints child commands in dry-run", async () => {
+    const { dir, bin } = await setupProject();
+    const run = await runLoop(dir, bin, ["--dry-run"]);
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toContain("claude");
+    expect(run.stdout).toContain("copilot");
+  }, 60_000);
+});
