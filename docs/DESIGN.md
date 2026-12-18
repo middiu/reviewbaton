@@ -79,7 +79,7 @@ reviewbaton/
     orchestrator/{machine,gates,lock,timeout}.ts
     handoff/{parse,validate,template,findings}.ts
     prompts/{seed,load,render,footer}.ts
-    adapters/{types,detect,claude,copilot,grok,cursor}.ts
+    adapters/{types,detect,claude,copilot,grok,cursor,codex,opencode,antigravity}.ts
     ui/{App,Plain,theme}.tsx
     log/{runDir,redact}.ts
   prompts/                  # shipped defaults only
@@ -91,7 +91,7 @@ reviewbaton/
 ## 4. Adapter contract
 
 ```ts
-type CliId = "claude" | "copilot" | "grok" | "cursor";
+type CliId = "claude" | "copilot" | "grok" | "cursor" | "codex" | "opencode" | "antigravity";
 type Role = "developer" | "reviewer";
 type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -122,6 +122,9 @@ Each adapter maps the portable permission to native flags:
 | Copilot | allow read tools, deny write/shell where flags allow | `--allow-all-tools` or equivalent write profile, not `--yolo` unless asked |
 | Grok | plan / ask mode if the installed CLI supports it | `--always-approve` only with `--developer-yolo` |
 | Cursor | ask / sandbox profile | agent profile with workspace write |
+| Codex | `workspace-write` so `HANDOFF.md` can be saved; source edits fail the run | `--sandbox workspace-write`, or `danger-full-access` with `--developer-yolo` |
+| OpenCode | `--agent build --auto`; plan agent cannot save `HANDOFF.md` | `--agent build --auto` |
+| Antigravity | `--mode accept-edits`; plan mode cannot save `HANDOFF.md` | `--mode accept-edits` |
 
 Argv builders are pure functions and unit-tested. Live `--help` probes belong in `doctor`, not in the hot path of every turn. Cache probe results for the process lifetime.
 
@@ -133,6 +136,12 @@ claude -p --model opus --effort high --permission-mode acceptEdits --resume "$SE
 copilot -p "$PROMPT" --model gpt-6-astra --effort xhigh --resume="$SESSION"
 
 grok -p "$PROMPT" --model grok-4.7 --effort high --resume "$SESSION"
+
+codex exec --json --model gpt-6.2-sol --effort high --sandbox workspace-write resume "$SESSION" "$PROMPT"
+
+opencode run --format json --model anthropic/claude-sonnet-5-5#high --variant high --session "$SESSION" "$PROMPT"
+
+agy -p --model gemini-4-neon-high --effort high --resume "$SESSION" "$PROMPT"
 ```
 
 Exact flags must follow the installed CLI. If `--effort` is missing on an older binary, `doctor` and `run` fail before the first paid turn.

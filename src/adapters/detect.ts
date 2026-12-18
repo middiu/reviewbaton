@@ -25,12 +25,21 @@ export async function which(binary: string): Promise<string | undefined> {
   return undefined;
 }
 
+export interface ProbeOptions {
+  authArgs?: string[];
+  helpArgs?: string[];
+  versionArgs?: string[];
+}
+
 export async function probe(
   id: CliId,
   binaries: string[],
   capabilities: Capabilities,
-  authArgs?: string[],
+  authOrOptions?: string[] | ProbeOptions,
 ): Promise<DetectResult> {
+  const options: ProbeOptions = Array.isArray(authOrOptions)
+    ? { authArgs: authOrOptions }
+    : (authOrOptions ?? {});
   const warnings: string[] = [];
   let binary: string | undefined;
   let resolved: string | undefined;
@@ -54,7 +63,7 @@ export async function probe(
   let version: string | undefined;
   let help = "";
   try {
-    const result = await execa(resolved, ["--version"], {
+    const result = await execa(resolved, options.versionArgs ?? ["--version"], {
       reject: false,
       timeout: 8000,
       env: process.env,
@@ -65,7 +74,7 @@ export async function probe(
   }
 
   try {
-    const result = await execa(resolved, ["--help"], {
+    const result = await execa(resolved, options.helpArgs ?? ["--help"], {
       reject: false,
       timeout: 8000,
     });
@@ -75,9 +84,9 @@ export async function probe(
   }
 
   let auth: string | undefined;
-  if (authArgs) {
+  if (options.authArgs) {
     try {
-      const result = await execa(resolved, authArgs, { reject: false, timeout: 8000 });
+      const result = await execa(resolved, options.authArgs, { reject: false, timeout: 8000 });
       auth = (result.stdout || result.stderr).trim().split(/\r?\n/)[0] || (result.exitCode === 0 ? "ok" : "unknown");
     } catch {
       auth = "unknown";
@@ -86,9 +95,13 @@ export async function probe(
 
   const caps = { ...capabilities };
   if (help) {
-    if (capabilities.effort && !/--effort|--reasoning-effort/.test(help) && id !== "claude") {
+    if (
+      capabilities.effort &&
+      !/--effort|--reasoning-effort|--variant|model_reasoning_effort/.test(help) &&
+      id !== "claude"
+    ) {
       // Claude help does not always list every flag.
-      if (!help.includes("effort")) {
+      if (!help.includes("effort") && !help.includes("variant")) {
         caps.effort = false;
         warnings.push(`${id} help does not list an effort flag`);
       }
@@ -119,6 +132,9 @@ export function parseGenericSessionId(output: string): string | undefined {
   const patterns = [
     /"session_id"\s*:\s*"([^"]+)"/,
     /"sessionId"\s*:\s*"([^"]+)"/,
+    /"sessionID"\s*:\s*"([^"]+)"/,
+    /"thread_id"\s*:\s*"([^"]+)"/,
+    /"conversation_id"\s*:\s*"([^"]+)"/,
     /--resume(?:=|\s+)([A-Za-z0-9._:-]+)/,
     /session(?: id)?[:\s]+([A-Za-z0-9._:-]{6,})/i,
   ];

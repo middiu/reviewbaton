@@ -13,7 +13,7 @@ async function setupProject() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rb-loop-"));
   const bin = path.join(dir, "bin");
   await fs.mkdir(bin);
-  for (const name of ["claude", "copilot"]) {
+  for (const name of ["claude", "copilot", "codex", "opencode", "agy"]) {
     const target = path.join(bin, name);
     await fs.writeFile(target, `#!/usr/bin/env bash\nexec node ${JSON.stringify(fake)} "$@"\n`);
     await fs.chmod(target, 0o755);
@@ -86,6 +86,48 @@ describe("orchestrator loop", () => {
     const run = await runLoop(dir, bin, ["--timeout", "1s"], { FAKE_SLEEP_MS: "5000" });
     expect(run.exitCode).not.toBe(0);
     expect(`${run.stdout}\n${run.stderr}`).toMatch(/timed out/i);
+  }, 60_000);
+
+  it("runs a Codex developer and OpenCode reviewer through to done", async () => {
+    const { dir, bin } = await setupProject();
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), "rb-home-"));
+    const run = await execa(
+      process.execPath,
+      [
+        cli,
+        "run",
+        "--cwd",
+        dir,
+        "--developer",
+        "codex",
+        "--reviewer",
+        "opencode",
+        "--plain",
+        "--yes",
+        "--no-update",
+        "--until",
+        "done",
+      ],
+      {
+        cwd: root,
+        reject: false,
+        env: {
+          ...process.env,
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+          REVIEWBATON_HOME: home,
+          REVIEWBATON_NO_UPDATE: "1",
+          CI: "true",
+          FAKE_REVIEW: "clean",
+        },
+      },
+    );
+    if (run.exitCode !== 0) {
+      console.error(run.stdout);
+      console.error(run.stderr);
+    }
+    expect(run.exitCode).toBe(0);
+    const handoff = await fs.readFile(path.join(dir, "HANDOFF.md"), "utf8");
+    expect(handoff).toContain("status: done");
   }, 60_000);
 
   it("prints child commands in dry-run", async () => {

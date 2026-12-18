@@ -21,8 +21,8 @@ program
 program
   .command("run")
   .description("Run the developer / reviewer loop")
-  .option("--developer <cli>", "Developer CLI: claude, copilot, grok, cursor")
-  .option("--reviewer <cli>", "Reviewer CLI: claude, copilot, grok, cursor")
+  .option("--developer <cli>", "Developer CLI: claude, copilot, grok, cursor, codex, opencode, antigravity")
+  .option("--reviewer <cli>", "Reviewer CLI: claude, copilot, grok, cursor, codex, opencode, antigravity")
   .option("--developer-model <id>", "Developer model")
   .option("--reviewer-model <id>", "Reviewer model")
   .option("--developer-effort <level>", "Developer effort")

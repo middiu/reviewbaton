@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
-  console.log("fake agent --model --effort --resume --reasoning-effort");
+  console.log("fake agent --model --effort --resume --reasoning-effort --variant");
   process.exit(0);
 }
 if (process.argv.includes("--version") || process.argv.includes("-v")) {

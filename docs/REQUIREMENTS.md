@@ -44,6 +44,9 @@ v1 adapters:
 | `copilot` | `copilot` | `copilot -p` | `--model` | `--effort` / `--reasoning-effort` | `--resume=<session>` |
 | `grok` | `grok` | `grok -p` | `--model` | `--effort` | `--resume <session>` |
 | `cursor` | `cursor-agent` or `agent` | adapter probes `--help` | yes, if the installed CLI exposes it | if exposed | if exposed |
+| `codex` | `codex` | `codex exec` | `--model` | `--effort` | `codex exec resume <session>` |
+| `opencode` | `opencode` | `opencode run` | `--model` | `--variant`, and `#effort` on the model string | `--session <id>` |
+| `antigravity` | `agy` or `antigravity` | `agy -p` | `--model` | `--effort` | `--resume <id>` |
 
 Rules:
 

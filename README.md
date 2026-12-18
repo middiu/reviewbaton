@@ -10,6 +10,8 @@ This automates the manual prompt cycle in [`prompts/`](prompts/). After install,
 
 v0.1 implements the terminal CLI, adapters, handoff protocol, installers, and auto-update.
 
+Supported CLIs: `claude`, `copilot`, `grok`, `cursor`, `codex`, `opencode`, `antigravity`.
+
 - [Requirements](docs/REQUIREMENTS.md)
 - [Technical design](docs/DESIGN.md)
 - [Landscape: what already exists](docs/LANDSCAPE.md)
@@ -76,6 +78,18 @@ reviewbaton run \
   --resume 7c5dcf5d \
   --reviewer grok \
   --skip-develop
+```
+
+Codex developer and OpenCode reviewer:
+
+```bash
+reviewbaton run \
+  --developer codex \
+  --developer-model gpt-6.2-sol \
+  --developer-effort high \
+  --reviewer opencode \
+  --reviewer-model anthropic/claude-sonnet-5-5 \
+  --reviewer-effort high
 ```
 
 Other commands: `reviewbaton doctor`, `reviewbaton init`, `reviewbaton status`, `reviewbaton update`.

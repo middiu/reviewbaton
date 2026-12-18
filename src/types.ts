@@ -1,4 +1,12 @@
-export const CLI_IDS = ["claude", "copilot", "grok", "cursor"] as const;
+export const CLI_IDS = [
+  "claude",
+  "copilot",
+  "grok",
+  "cursor",
+  "codex",
+  "opencode",
+  "antigravity",
+] as const;
 export type CliId = (typeof CLI_IDS)[number];
 
 export const ROLES = ["developer", "reviewer"] as const;
