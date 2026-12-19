@@ -38,17 +38,23 @@ export async function launchAgent(input: {
   }
 
   let output = "";
+  let pending = "";
+  const emit = (line: string) => {
+    if (line) input.onLine?.(line);
+  };
   const handle = (chunk: Buffer | string) => {
     const text = redact(chunk.toString());
     output += text;
-    for (const line of text.split(/\r?\n/)) {
-      if (line) input.onLine?.(line);
-    }
+    pending += text;
+    const parts = pending.split(/\r?\n/);
+    pending = parts.pop() ?? "";
+    for (const line of parts) emit(line);
   };
   child.stdout?.on("data", handle);
   child.stderr?.on("data", handle);
 
   const result = await child;
+  emit(pending);
   const timedOut = Boolean(result.timedOut);
   const interrupted = !timedOut && (Boolean(result.isCanceled) || result.signal === "SIGINT");
   return {

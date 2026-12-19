@@ -1,4 +1,4 @@
-import type { Finding, FindingCounts } from "../types.js";
+import type { Finding, FindingCounts, Role } from "../types.js";
 
 export type Phase = "resolve" | "develop" | "review" | "fix" | "validate" | "done" | "failed";
 
@@ -14,8 +14,11 @@ export interface UiState {
   phase: Phase;
   status: string;
   counts: FindingCounts | null;
+  resolved: FindingCounts;
+  opened: FindingCounts;
   unparsed: boolean;
   findings: Finding[];
+  activeRole?: Role;
   activity: string[];
   timeoutRemainingMs?: number;
   message?: string;

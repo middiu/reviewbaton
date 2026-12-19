@@ -16,17 +16,25 @@ export class PlainUi implements Ui {
   update(patch: Partial<UiState>): void {
     if (!this.state) return;
     this.state = { ...this.state, ...patch };
-    if (patch.phase || patch.status || patch.iteration) {
+    if (patch.phase || patch.status || patch.iteration || patch.activeRole) {
+      const worker =
+        this.state.activeRole === "developer"
+          ? "DEVELOPER"
+          : this.state.activeRole === "reviewer"
+            ? "REVIEWER"
+            : this.state.phase.toUpperCase();
       this.print(
-        `iteration ${this.state.iteration}/${this.state.maxIterations}  phase ${this.state.phase}  status ${this.state.status}`,
+        `now ${worker}  iteration ${this.state.iteration}/${this.state.maxIterations}  phase ${this.state.phase}  status ${this.state.status}`,
       );
     }
-    if (patch.counts || patch.unparsed) {
+    if (patch.counts || patch.unparsed || patch.resolved) {
       if (this.state.unparsed || !this.state.counts) {
-        this.print("findings     unparsed review");
+        this.print("findings     waiting for the first review");
       } else {
         const c = this.state.counts;
-        this.print(`findings     P0 ${c.P0}  P1 ${c.P1}  P2 ${c.P2}`);
+        const r = this.state.resolved;
+        this.print(`findings     remaining P0 ${c.P0}  P1 ${c.P1}  P2 ${c.P2}`);
+        this.print(`             resolved  P0 ${r.P0}  P1 ${r.P1}  P2 ${r.P2}`);
       }
     }
     if (patch.message) this.print(patch.message);
@@ -61,16 +69,25 @@ export class PlainUi implements Ui {
 }
 
 export function printRecap(state: UiState, handoffPath: string): void {
-  const counts = state.unparsed || !state.counts ? "unparsed" : `P0 ${state.counts.P0}  P1 ${state.counts.P1}  P2 ${state.counts.P2}`;
+  const remaining =
+    state.unparsed || !state.counts
+      ? "waiting for the first review"
+      : `remaining P0 ${state.counts.P0}  P1 ${state.counts.P1}  P2 ${state.counts.P2}`;
+  const resolved = state.counts
+    ? `resolved  P0 ${state.resolved.P0}  P1 ${state.resolved.P1}  P2 ${state.resolved.P2}`
+    : "";
   stdout.write(
     [
       `reviewbaton  ${state.phase === "done" ? "done" : state.phase}`,
       `iterations   ${state.iteration} / ${state.maxIterations}`,
       `developer    ${state.developer}${state.session ? `  session ${state.session}` : ""}`,
       `reviewer     ${state.reviewer}`,
-      `findings     ${counts}`,
+      `findings     ${remaining}`,
+      resolved ? `             ${resolved}` : "",
       `handoff      ${handoffPath}  status=${state.status}`,
       "",
-    ].join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n"),
   );
 }

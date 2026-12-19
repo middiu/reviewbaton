@@ -242,28 +242,31 @@ Ink renders a column layout that fits 80×24 and grows on larger terminals. Wind
 
 ```text
  reviewbaton   payments-api   main   04:12
+
+ NOW   REVIEWER   copilot  gpt-6-astra  xhigh
+ iteration 2 / 3    phase review    status awaiting_review
  developer  claude   opus   high   session 7c5dcf5d
  reviewer   copilot  gpt-6-astra  xhigh
 
- iteration 2 / 3     phase REVIEW     status awaiting_review
- ████████████░░░░  reviewer running
-
- findings  this pass   P0 1   P1 2   P2 1
+ findings
+   remaining   P0 1    P1 2    P2 1
+   resolved    P0 0    P1 1    P2 0
+   opened      P0 1    P1 1    P2 1
    P0  refund path charges twice     src/pay/refund.ts
-   P1  missing idempotency key       src/pay/client.ts
-   ...
 
- activity
-   copilot  reading src/pay/refund.ts
+ recent
+   copilot  Read  src/pay/refund.ts
    copilot  writing HANDOFF.md
 
- q quit   l log   h handoff
+ q quit   l more   h handoff
 ```
 
 Rules:
 
 - Never rely on colour alone. Pair colour with labels `P0` `P1` `P2`.
 - Keep the header and findings recap visible while the activity pane scrolls.
+- Show who is working as `DEVELOPER` or `REVIEWER`, plus the current iteration.
+- Summarize agent JSON into short activity lines. Do not dump `stream-json` into the live view.
 - When the run ends, unmount the live UI and print the recap so it stays in the terminal history.
 
 ## 9. Process control

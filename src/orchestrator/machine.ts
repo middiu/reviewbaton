@@ -4,7 +4,9 @@ import { changedPaths, gitSnapshot, isAllowedReviewPath } from "../git/info.js";
 import { ensureHandoff, markFailed } from "../handoff/template.js";
 import { validateHandoffText } from "../handoff/validate.js";
 import { parseHandoff } from "../handoff/parse.js";
-import { appendEvent, createRunDir, snapshotHandoff, writeRunConfig } from "../log/runDir.js";
+import { appendEvent, appendLog, createRunDir, snapshotHandoff, writeRunConfig } from "../log/runDir.js";
+import { summarizeAgentLine } from "../ui/activity.js";
+import { addCounts, diffFindings, emptyStats } from "../handoff/stats.js";
 import { loadUserPrompt, seedPrompts } from "../prompts/seed.js";
 import { orchestratorFooter, renderPrompt, type PromptVars } from "../prompts/render.js";
 import { pathExists, readText, writeText } from "../util/fs.js";
@@ -69,6 +71,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
 
   let session = options.resume;
   let iteration = 1;
+  let resolvedTotal = emptyStats().resolved;
   const state: UiState = {
     project: path.basename(cwd),
     branch: "",
@@ -81,6 +84,8 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
     phase: "resolve",
     status: "draft",
     counts: null,
+    resolved: emptyStats().resolved,
+    opened: emptyStats().opened,
     unparsed: false,
     findings: [],
     activity: [],
@@ -168,8 +173,12 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       patch({ iteration });
       await turn("reviewer", "review", "02-reviewer-prompt.md", ["awaiting_fix"]);
       current = await handoffNow();
+      const stats = diffFindings(live.findings, current.findings.findings);
+      resolvedTotal = addCounts(resolvedTotal, stats.resolved);
       patch({
         counts: current.findings.counts,
+        resolved: resolvedTotal,
+        opened: stats.opened,
         unparsed: current.findings.unparsed,
         findings: current.findings.findings,
         status: current.status,
@@ -230,7 +239,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
     promptFile: "01-ask-the-developer-agent.md" | "02-reviewer-prompt.md" | "03-fix-handoff.md",
     allowed: Status[],
   ): Promise<void> {
-    patch({ phase, iteration });
+    patch({ phase, iteration, activeRole: role });
     const adapter = role === "developer" ? developer : reviewer;
     const detect = role === "developer" ? developerDetect : reviewerDetect;
     const roleConfig = role === "developer" ? config.developer : config.reviewer;
@@ -308,7 +317,11 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
         timeoutMs: options.timeoutMs,
         stdin: launchSpec.stdin,
         signal: options.abort,
-        onLine: (line) => ui.log(`${adapter.id}  ${line}`),
+        onLine: (line) => {
+          void appendLog(run, role, line);
+          const summary = summarizeAgentLine(adapter.id, line);
+          if (summary) ui.log(summary);
+        },
       });
       await appendEvent(run, {
         type: "turn",

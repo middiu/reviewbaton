@@ -33,3 +33,7 @@ export async function snapshotHandoff(
 export async function writeRunConfig(run: RunDir, config: unknown): Promise<void> {
   await writeJson(path.join(run.path, "config.json"), config);
 }
+
+export async function appendLog(run: RunDir, role: string, line: string): Promise<void> {
+  await fs.appendFile(path.join(run.path, `${role}.log`), `${line}\n`, "utf8");
+}
