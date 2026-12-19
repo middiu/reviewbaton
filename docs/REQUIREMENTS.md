@@ -498,6 +498,8 @@ Project run logs live in `<cwd>/.reviewbaton/`. User config and prompts live in 
 
 At the end of every real session, including failed and interrupted runs, copy the final `HANDOFF.md` into `~/.reviewbaton/archives/<run-id>-<project>/` with a `meta.json` sidecar. Leave the project `HANDOFF.md` in place. Print `HANDOFF.md archived for audit: <path>`. Skip the archive on `--dry-run`.
 
+When a real session finishes or the user quits, list the files the developer changed and ask `Commit these developer changes? [y/N]`. Default is no. Commit only those files, with message `reviewbaton: developer changes`. Do not include `HANDOFF.md`, `.reviewbaton/`, files that were already dirty and unchanged, or files the reviewer changed. `--yes` does not auto-commit. If the session is not a TTY, leave the changes uncommitted and warn. Skip this prompt on `--dry-run`.
+
 ### FR-8a Keep `HANDOFF.md` out of git
 
 On `reviewbaton run` and `reviewbaton init`, if `--cwd` is a git work tree:
@@ -575,6 +577,6 @@ v1 does not need a background daemon. Foreground is enough.
 - Reviewer panel (two or more reviewers, merged findings)
 - Codex, Gemini CLI, and other adapters
 - HTML or markdown run report
-- Auto-commit after a successful fix turn
+- Optional auto-commit without asking
 - Config wizard
 - npm global install as a secondary path

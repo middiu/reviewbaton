@@ -278,6 +278,7 @@ Rules:
 - Show who is working as `DEVELOPER` or `REVIEWER`, plus the current iteration.
 - Summarize agent JSON into short activity lines. Do not dump `stream-json` into the live view.
 - When the run ends, unmount the live UI and print the recap so it stays in the terminal history.
+- After the recap, if the developer changed files, list them and ask whether to commit. Default no. Do this on finish and on quit.
 
 ## 9. Process control
 

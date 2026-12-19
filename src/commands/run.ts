@@ -3,9 +3,10 @@ import { spawn } from "node:child_process";
 import { loadConfig } from "../config/load.js";
 import { gitInfo } from "../git/info.js";
 import { appendIgnore, inspectIgnore } from "../gitignore/check.js";
+import { commitPaths, developerChanges } from "../git/worktree.js";
 import { archiveHandoff } from "../handoff/archive.js";
 import { acquireLock } from "../orchestrator/lock.js";
-import { runLoop } from "../orchestrator/machine.js";
+import { runLoop, type RunProgress } from "../orchestrator/machine.js";
 import { seedPrompts } from "../prompts/seed.js";
 import { checkForUpdate, currentVersion, installLatest, isNewer, shouldSkipAutoUpdate } from "../install/update.js";
 import { InkUi, canUseTui } from "../ui/InkUi.js";
@@ -138,6 +139,9 @@ export async function runCommand(flags: RunCliOptions): Promise<number> {
   }
 
   const release = await acquireLock(cwd);
+  const progress: RunProgress = { reviewerPaths: [] };
+  let exitCode = 1;
+  let thrown: unknown;
   try {
     const result = await runLoop({
       cwd,
@@ -155,6 +159,7 @@ export async function runCommand(flags: RunCliOptions): Promise<number> {
       developerYolo: flags.developerYolo,
       ui,
       abort: abort.signal,
+      progress,
     });
     printRecap(result.state, handoffPath);
     if (!flags.dryRun) {
@@ -169,8 +174,9 @@ export async function runCommand(flags: RunCliOptions): Promise<number> {
         exitCode: result.exitCode,
       });
     }
-    return result.exitCode;
+    exitCode = result.exitCode;
   } catch (error) {
+    thrown = error;
     if (!flags.dryRun) {
       const interrupted = error instanceof InterruptedError;
       await printArchive({
@@ -183,10 +189,61 @@ export async function runCommand(flags: RunCliOptions): Promise<number> {
         exitCode: interrupted ? 130 : error instanceof ReviewbatonError ? error.exitCode : 1,
       });
     }
-    throw error;
   } finally {
     process.off("SIGINT", onInt);
+  }
+
+  try {
+    if (!flags.dryRun) {
+      await offerCommit({
+        cwd,
+        handoffPath,
+        progress,
+        ui,
+      });
+    }
+  } finally {
     await release();
+  }
+
+  if (thrown) throw thrown;
+  return exitCode;
+}
+
+async function offerCommit(options: {
+  cwd: string;
+  handoffPath: string;
+  progress: RunProgress;
+  ui: Ui;
+}): Promise<void> {
+  if (!options.progress.baseline) return;
+  const paths = await developerChanges({
+    cwd: options.cwd,
+    before: options.progress.baseline,
+    handoffPath: options.handoffPath,
+    reviewerPaths: options.progress.reviewerPaths,
+  });
+  if (paths.length === 0) return;
+
+  console.log("Developer changes:");
+  for (const file of paths) console.log(`  ${file}`);
+
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    console.warn("warning: developer changes were left uncommitted");
+    return;
+  }
+
+  const commit = await options.ui.confirm!("Commit these developer changes?", false);
+  if (!commit) {
+    console.log("Developer changes were left uncommitted.");
+    return;
+  }
+
+  try {
+    const hash = await commitPaths(options.cwd, paths, "reviewbaton: developer changes");
+    console.log(`Committed developer changes as ${hash}.`);
+  } catch (error) {
+    console.warn(`warning: could not commit developer changes: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

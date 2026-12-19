@@ -1,6 +1,7 @@
 import path from "node:path";
 import { getAdapter, assertCapabilities } from "../adapters/index.js";
 import { changedPaths, gitSnapshot, isAllowedReviewPath } from "../git/info.js";
+import { captureWorktree, type WorktreeSnapshot } from "../git/worktree.js";
 import { ensureHandoff, markFailed } from "../handoff/template.js";
 import { validateHandoffText } from "../handoff/validate.js";
 import { parseHandoff } from "../handoff/parse.js";
@@ -32,6 +33,12 @@ export interface RunOptions {
   developerYolo?: boolean;
   ui: Ui;
   abort: AbortSignal;
+  progress?: RunProgress;
+}
+
+export interface RunProgress {
+  baseline?: WorktreeSnapshot;
+  reviewerPaths: string[];
 }
 
 export interface RunResult {
@@ -68,7 +75,11 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
   }
 
   const run = await createRunDir(cwd);
-  await writeRunConfig(run, { config, options: { ...options, ui: undefined, abort: undefined } });
+  await writeRunConfig(run, { config, options: { ...options, ui: undefined, abort: undefined, progress: undefined } });
+  if (options.progress) {
+    options.progress.baseline = await captureWorktree(cwd);
+    options.progress.reviewerPaths = [];
+  }
 
   let session = options.resume;
   let iteration = 1;
@@ -334,6 +345,16 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
         exitCode: result.exitCode,
         timedOut: result.timedOut,
       });
+
+      if (role === "reviewer") {
+        const afterGit = await gitSnapshot(cwd);
+        const changed = changedPaths(reviewBaseline, afterGit).filter(
+          (file) => !isAllowedReviewPath(file, handoffPath, cwd),
+        );
+        if (options.progress && changed.length > 0) {
+          options.progress.reviewerPaths = [...new Set([...options.progress.reviewerPaths, ...changed])];
+        }
+      }
 
       if (result.interrupted || options.abort.aborted) throw new InterruptedError();
       if (result.timedOut) throw new ReviewbatonError(`${role} turn timed out`);

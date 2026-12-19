@@ -113,6 +113,11 @@ _None_
   process.exit(0);
 }
 
+if (process.env.FAKE_DEVELOPER_EDIT === "1" && !/code review agent/.test(prompt)) {
+  fs.mkdirSync(path.join(cwd, "src"), { recursive: true });
+  fs.writeFileSync(path.join(cwd, "src", "change.ts"), "export const changed = true;\n");
+}
+
 if (/that owns this work/.test(prompt)) {
   writeHandoff({
     status: "done",

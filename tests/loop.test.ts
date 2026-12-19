@@ -100,6 +100,21 @@ describe("orchestrator loop", () => {
     expect(run.stdout).toContain(`HANDOFF.md archived for audit: ${archives[0]}`);
   }, 60_000);
 
+  it("leaves developer changes uncommitted when the session cannot ask", async () => {
+    const { dir, bin } = await setupProject();
+    const run = await runLoop(dir, bin, ["--until", "done"], {
+      FAKE_REVIEW: "clean",
+      FAKE_DEVELOPER_EDIT: "1",
+    });
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toContain("Developer changes:");
+    expect(run.stdout).toContain("src/change.ts");
+    expect(`${run.stdout}\n${run.stderr}`).toContain("developer changes were left uncommitted");
+    const status = await execa("git", ["status", "--porcelain", "-uall"], { cwd: dir });
+    expect(status.stdout).toContain("src/change.ts");
+    expect(await fs.readFile(path.join(dir, "src", "change.ts"), "utf8")).toContain("changed");
+  }, 60_000);
+
   it("fails when the reviewer edits application source", async () => {
     const { dir, bin } = await setupProject();
     const run = await runLoop(dir, bin, [], { FAKE_REVIEWER_EDIT: "1", FAKE_REVIEW: "clean" });
