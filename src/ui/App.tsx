@@ -3,6 +3,8 @@ import { Box, Text, useApp, useInput } from "ink";
 import type { UiState } from "./types.js";
 import { formatDuration } from "../util/duration.js";
 import type { FindingCounts, Severity } from "../types.js";
+import { APP_AUTHOR, APP_LICENSE, APP_NAME, APP_REPO_LABEL } from "./banner.js";
+import { VERSION } from "../version.js";
 
 export function App({
   state,
@@ -41,9 +43,18 @@ export function App({
     <Box flexDirection="column">
       <Text>
         <Text color="cyan" bold>
-          reviewbaton
+          {APP_NAME}
         </Text>
-        {"   "}
+        <Text dimColor>  ·  </Text>
+        <Text color="green">v{VERSION}</Text>
+        <Text dimColor>  ·  </Text>
+        <Text color="yellow">{APP_LICENSE}</Text>
+        <Text dimColor>  ·  </Text>
+        <Text color="magenta">{APP_AUTHOR}</Text>
+        <Text dimColor>  ·  </Text>
+        <Text color="blue">{APP_REPO_LABEL}</Text>
+      </Text>
+      <Text>
         {state.project}
         {"   "}
         <Text color="blue">{state.branch || "no branch"}</Text>

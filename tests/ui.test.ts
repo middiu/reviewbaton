@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summarizeAgentLine } from "../src/ui/activity.js";
+import { bannerText } from "../src/ui/banner.js";
+import { VERSION } from "../src/version.js";
 import { diffFindings } from "../src/handoff/stats.js";
 import type { Finding } from "../src/types.js";
 
@@ -37,6 +39,14 @@ describe("activity summary", () => {
     expect(
       summarizeAgentLine("claude", JSON.stringify({ type: "user", message: { content: [] } })),
     ).toBeUndefined();
+  });
+});
+
+describe("dashboard banner", () => {
+  it("shows the app name, version, license, author, and repo", () => {
+    expect(bannerText()).toBe(
+      `reviewbaton  ·  v${VERSION}  ·  MIT  ·  middiu  ·  github.com/middiu/reviewbaton`,
+    );
   });
 });
 

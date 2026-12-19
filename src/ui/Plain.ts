@@ -2,12 +2,14 @@ import readline from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import type { Ui, UiState } from "./types.js";
 import { formatDuration } from "../util/duration.js";
+import { bannerText } from "./banner.js";
 
 export class PlainUi implements Ui {
   private state?: UiState;
 
   start(state: UiState): void {
     this.state = state;
+    this.print(bannerText());
     this.print(`reviewbaton  ${state.project}  ${state.branch}`);
     this.print(`developer    ${state.developer}`);
     this.print(`reviewer     ${state.reviewer}`);

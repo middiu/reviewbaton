@@ -250,7 +250,8 @@ The live view is a terminal UI only. Ink renders it in the current console. Do n
 Ink renders a column layout that fits 80×24 and grows on larger terminals. Windows Terminal and PowerShell are supported targets. If raw mode or ANSI is unavailable, use `--plain`.
 
 ```text
- reviewbaton   payments-api   main   04:12
+ reviewbaton  ·  v0.1.6  ·  MIT  ·  middiu  ·  github.com/middiu/reviewbaton
+ payments-api   main   04:12
 
  NOW   REVIEWER   copilot  gpt-6-astra  xhigh
  iteration 2 / 3    phase review    status awaiting_review
@@ -274,6 +275,7 @@ Rules:
 
 - Never rely on colour alone. Pair colour with labels `P0` `P1` `P2`.
 - Colour the live dashboard: developer cyan, reviewer magenta, P0 red, P1 yellow, P2 blue, resolved green.
+- The first dashboard line is the app banner: name, version, license, author, and repo URL.
 - Keep the header and findings recap visible while the activity pane scrolls.
 - Show who is working as `DEVELOPER` or `REVIEWER`, plus the current iteration.
 - Summarize agent JSON into short activity lines. Do not dump `stream-json` into the live view.
