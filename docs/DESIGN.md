@@ -204,6 +204,15 @@ Section split is by `## ` headings. Findings parse lines under **Review report**
 
 Keep a snapshot of `HANDOFF.md` before and after each turn so a bad agent write can be diagnosed.
 
+When a real session ends, copy the final handoff into the user folder:
+
+```text
+~/.reviewbaton/archives/<run-id>-<project>/HANDOFF.md
+~/.reviewbaton/archives/<run-id>-<project>/meta.json
+```
+
+Do this for successful, failed, and interrupted runs. Leave the project file in place. Print the archive path. Skip `--dry-run`.
+
 ## 7. User prompts and footer
 
 Shipped defaults live in the repo `prompts/` directory and inside each release artifact. Runtime always reads:

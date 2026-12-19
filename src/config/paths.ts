@@ -24,6 +24,10 @@ export function updateCheckPath(): string {
   return path.join(userHome(), "update-check.json");
 }
 
+export function userArchivesDir(): string {
+  return path.join(userHome(), "archives");
+}
+
 export function packageRoot(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
   // dist/config or src/config

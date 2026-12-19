@@ -36,7 +36,7 @@ async function setupProject() {
 
 async function runLoop(dir: string, bin: string, extra: string[], env: Record<string, string> = {}) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), "rb-home-"));
-  return execa(
+  const run = await execa(
     process.execPath,
     [
       cli,
@@ -65,6 +65,21 @@ async function runLoop(dir: string, bin: string, extra: string[], env: Record<st
       },
     },
   );
+  return { ...run, home };
+}
+
+async function archivedHandoffs(home: string): Promise<string[]> {
+  const root = path.join(home, "archives");
+  try {
+    const entries = await fs.readdir(root);
+    const files: string[] = [];
+    for (const entry of entries) {
+      files.push(path.join(root, entry, "HANDOFF.md"));
+    }
+    return files;
+  } catch {
+    return [];
+  }
 }
 
 describe("orchestrator loop", () => {
@@ -79,6 +94,10 @@ describe("orchestrator loop", () => {
     const handoff = await fs.readFile(path.join(dir, "HANDOFF.md"), "utf8");
     expect(handoff).toContain("status: done");
     expect(run.stdout).toContain("reviewbaton");
+    const archives = await archivedHandoffs(run.home);
+    expect(archives).toHaveLength(1);
+    expect(await fs.readFile(archives[0]!, "utf8")).toContain("status: done");
+    expect(run.stdout).toContain(`HANDOFF.md archived for audit: ${archives[0]}`);
   }, 60_000);
 
   it("fails when the reviewer edits application source", async () => {
@@ -86,6 +105,9 @@ describe("orchestrator loop", () => {
     const run = await runLoop(dir, bin, [], { FAKE_REVIEWER_EDIT: "1", FAKE_REVIEW: "clean" });
     expect(run.exitCode).not.toBe(0);
     expect(`${run.stdout}\n${run.stderr}`).toMatch(/reviewer changed application source|validation/i);
+    const archives = await archivedHandoffs(run.home);
+    expect(archives).toHaveLength(1);
+    expect(`${run.stdout}\n${run.stderr}`).toContain("HANDOFF.md archived for audit:");
   }, 60_000);
 
   it("times out a hung agent", async () => {
@@ -143,5 +165,6 @@ describe("orchestrator loop", () => {
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toContain("claude");
     expect(run.stdout).toContain("copilot");
+    expect(await archivedHandoffs(run.home)).toHaveLength(0);
   }, 60_000);
 });

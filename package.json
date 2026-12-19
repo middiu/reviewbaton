@@ -1,6 +1,6 @@
 {
   "name": "reviewbaton",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "CLI that passes a HANDOFF.md baton between a developer AI coding agent and a reviewer agent.",
   "type": "module",
   "license": "MIT",

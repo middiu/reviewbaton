@@ -101,6 +101,7 @@ Other commands: `reviewbaton doctor`, `reviewbaton init`, `reviewbaton status`, 
 3. Developer CLI resumes, fixes, and either sets `done` or `awaiting_review`.
 4. The terminal UI shows iteration, phase, and a findings recap throughout. No browser is opened.
 5. If `HANDOFF.md` is not gitignored, the CLI asks to add it before agents start.
+6. When the session ends, `HANDOFF.md` is copied to `~/.reviewbaton/archives/` for later audit, and the CLI prints that path.
 
 ## Development
 

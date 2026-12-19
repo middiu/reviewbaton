@@ -250,6 +250,9 @@ All user-level files live in the user config folder: `~/.reviewbaton/` on Unix, 
     01-ask-the-developer-agent.md
     02-reviewer-prompt.md
     03-fix-handoff.md
+  archives/<run-id>-<project>/
+    HANDOFF.md
+    meta.json
 ```
 
 Project-level run state stays in `<project>/.reviewbaton/` and is separate from this user folder.
@@ -492,6 +495,8 @@ Each run writes:
 ```
 
 Project run logs live in `<cwd>/.reviewbaton/`. User config and prompts live in `~/.reviewbaton/`. Do not commit transcripts by default.
+
+At the end of every real session, including failed and interrupted runs, copy the final `HANDOFF.md` into `~/.reviewbaton/archives/<run-id>-<project>/` with a `meta.json` sidecar. Leave the project `HANDOFF.md` in place. Print `HANDOFF.md archived for audit: <path>`. Skip the archive on `--dry-run`.
 
 ### FR-8a Keep `HANDOFF.md` out of git
 

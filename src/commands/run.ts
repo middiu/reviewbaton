@@ -3,13 +3,14 @@ import { spawn } from "node:child_process";
 import { loadConfig } from "../config/load.js";
 import { gitInfo } from "../git/info.js";
 import { appendIgnore, inspectIgnore } from "../gitignore/check.js";
+import { archiveHandoff } from "../handoff/archive.js";
 import { acquireLock } from "../orchestrator/lock.js";
 import { runLoop } from "../orchestrator/machine.js";
 import { seedPrompts } from "../prompts/seed.js";
 import { checkForUpdate, currentVersion, installLatest, isNewer, shouldSkipAutoUpdate } from "../install/update.js";
 import { InkUi, canUseTui } from "../ui/InkUi.js";
 import { PlainUi, printRecap } from "../ui/Plain.js";
-import { ReviewbatonError } from "../errors.js";
+import { InterruptedError, ReviewbatonError } from "../errors.js";
 import { pathExists } from "../util/fs.js";
 import type { Ui } from "../ui/types.js";
 
@@ -156,9 +157,57 @@ export async function runCommand(flags: RunCliOptions): Promise<number> {
       abort: abort.signal,
     });
     printRecap(result.state, handoffPath);
+    if (!flags.dryRun) {
+      await printArchive({
+        handoffPath,
+        cwd,
+        runId: result.runId,
+        branch: git.branch,
+        developer: labelRole(config.developer),
+        reviewer: labelRole(config.reviewer),
+        status: result.state.status,
+        exitCode: result.exitCode,
+      });
+    }
     return result.exitCode;
+  } catch (error) {
+    if (!flags.dryRun) {
+      const interrupted = error instanceof InterruptedError;
+      await printArchive({
+        handoffPath,
+        cwd,
+        branch: git.branch,
+        developer: labelRole(config.developer),
+        reviewer: labelRole(config.reviewer),
+        status: interrupted ? "interrupted" : "failed",
+        exitCode: interrupted ? 130 : error instanceof ReviewbatonError ? error.exitCode : 1,
+      });
+    }
+    throw error;
   } finally {
     process.off("SIGINT", onInt);
     await release();
   }
+}
+
+async function printArchive(input: {
+  handoffPath: string;
+  cwd: string;
+  runId?: string;
+  branch?: string;
+  developer?: string;
+  reviewer?: string;
+  status?: string;
+  exitCode?: number;
+}): Promise<void> {
+  try {
+    const archived = await archiveHandoff(input);
+    if (archived) console.log(`HANDOFF.md archived for audit: ${archived}`);
+  } catch (error) {
+    console.warn(`warning: could not archive HANDOFF.md: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+function labelRole(role: { cli?: string; model?: string; effort?: string }): string {
+  return [role.cli, role.model, role.effort].filter(Boolean).join("  ");
 }

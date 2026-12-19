@@ -37,6 +37,7 @@ export interface RunOptions {
 export interface RunResult {
   exitCode: number;
   state: UiState;
+  runId: string;
 }
 
 export async function runLoop(options: RunOptions): Promise<RunResult> {
@@ -147,7 +148,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       ui.log(formatCommand(spec.cmd, spec.args));
     }
     ui.stop();
-    return { exitCode: 0, state: live };
+    return { exitCode: 0, state: live, runId: run.id };
   }
 
   try {
@@ -160,7 +161,10 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       }
       await turn("developer", "fix", "03-fix-handoff.md", ["awaiting_review", "done", "blocked"]);
       current = await handoffNow();
-      return finish(current.status === "done" || current.status === "awaiting_review" ? 0 : 2, current.status);
+      return finish(
+        current.status === "done" || current.status === "awaiting_review" ? 0 : 2,
+        current.status,
+      );
     }
 
     if (!options.skipDevelop) {
@@ -394,7 +398,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
     const phase = exitCode === 0 ? "done" : "failed";
     patch({ phase, status, session, iteration });
     ui.stop();
-    return { exitCode, state: live };
+    return { exitCode, state: live, runId: run.id };
   }
 }
 
