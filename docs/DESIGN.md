@@ -131,7 +131,7 @@ Argv builders are pure functions and unit-tested. Live `--help` probes belong in
 Headless invocation examples the adapters should produce:
 
 ```bash
-claude -p --model opus --effort high --permission-mode acceptEdits --resume "$SESSION" "$PROMPT"
+claude -p --model opus --effort high --permission-mode acceptEdits --resume "$SESSION" -- "$PROMPT"
 
 copilot -p "$PROMPT" --model gpt-6-astra --effort xhigh --resume="$SESSION"
 

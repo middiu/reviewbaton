@@ -265,6 +265,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
     }
 
       let attempt = 0;
+    let lastErrors = "";
     const reviewBaseline = role === "reviewer" ? await gitSnapshot(cwd) : [];
     while (attempt < 2) {
       attempt += 1;
@@ -279,7 +280,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
               iteration,
               maxIterations: config.maxIterations,
               until: config.until,
-              repairError: "previous validation failed",
+              repairError: lastErrors || "previous validation failed",
             })}`;
       const launchSpec =
         attempt === 1
@@ -333,7 +334,11 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       patch({ phase: "validate" });
 
       const errors: string[] = [];
-      if (result.exitCode !== 0) errors.push(`${adapter.id} exited ${result.exitCode}`);
+      if (result.exitCode !== 0) {
+        errors.push(`${adapter.id} exited ${result.exitCode}`);
+        const hint = agentFailureHint(result.output);
+        if (hint) errors.push(hint);
+      }
       const validation = validateHandoffText(afterRaw, role, allowed);
       if (!validation.ok) errors.push(...validation.errors);
       if (role === "reviewer") {
@@ -350,9 +355,10 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
         if (validation.handoff) patch({ status: validation.handoff.status });
         return;
       }
-      ui.log(`validation failed: ${errors.join("; ")}`);
+      lastErrors = errors.join("; ");
+      ui.log(`validation failed: ${lastErrors}`);
       if (attempt === 2) {
-        throw new ReviewbatonError(`Turn failed validation twice: ${errors.join("; ")}`);
+        throw new ReviewbatonError(`Turn failed validation twice: ${lastErrors}`);
       }
     }
   }
@@ -381,4 +387,16 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
 
 function label(role: { cli?: string; model?: string; effort?: string }): string {
   return [role.cli, role.model, role.effort].filter(Boolean).join("  ");
+}
+
+function agentFailureHint(output: string): string | undefined {
+  const lines = output
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const interesting = lines.find((line) =>
+    /^(error:|unknown option|not logged in|invalid |failed)/i.test(line),
+  );
+  const hint = interesting ?? lines[0];
+  return hint ? hint.slice(0, 300) : undefined;
 }

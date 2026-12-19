@@ -1,5 +1,5 @@
 import { parseGenericSessionId, probe } from "./detect.js";
-import type { Adapter, Capabilities, LaunchInput, LaunchSpec } from "./types.js";
+import { positionalPrompt, type Adapter, type Capabilities, type LaunchInput, type LaunchSpec } from "./types.js";
 
 const CAPS: Capabilities = {
   model: true,
@@ -31,8 +31,7 @@ export const codexAdapter: Adapter = {
       args.push("--sandbox", "workspace-write");
     }
     if (input.resumeSessionId) args.push("resume", input.resumeSessionId);
-    args.push(input.prompt);
-    return { cmd: binary, args };
+    return { cmd: binary, args: positionalPrompt(args, input.prompt) };
   },
   parseSessionId: parseGenericSessionId,
 };

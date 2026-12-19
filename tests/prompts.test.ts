@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { seedPrompts, promptStatuses, resetPrompts } from "../src/prompts/seed.js";
+import { seedPrompts, promptStatuses, resetPrompts, stripFrontMatter, loadUserPrompt } from "../src/prompts/seed.js";
 import { userPromptsDir } from "../src/config/paths.js";
 
 const originalHome = process.env.REVIEWBATON_HOME;
@@ -27,5 +27,17 @@ describe("prompt seed", () => {
     expect(reset.skipped).toContain("02-reviewer-prompt.md");
     await resetPrompts(true);
     expect(await fs.readFile(file, "utf8")).not.toBe("custom reviewer prompt\n");
+  });
+
+  it("strips YAML front matter before sending a prompt to an agent", async () => {
+    expect(stripFrontMatter("---\ntitle: 01\n---\nYou are the developer.\n")).toBe(
+      "You are the developer.\n",
+    );
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), "rb-home-"));
+    process.env.REVIEWBATON_HOME = home;
+    await seedPrompts();
+    const prompt = await loadUserPrompt("01-ask-the-developer-agent.md");
+    expect(prompt.startsWith("---")).toBe(false);
+    expect(prompt).toContain("You are the **developer agent**");
   });
 });

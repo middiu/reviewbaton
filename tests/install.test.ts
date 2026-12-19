@@ -18,21 +18,22 @@ describe("installers", () => {
 
   it("writes latest.json from packed archives", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rb-release-"));
-    const archive = "reviewbaton-0.1.0-linux-x64.tar.gz";
+    const version = JSON.parse(await fs.readFile("package.json", "utf8")).version as string;
+    const archive = `reviewbaton-${version}-linux-x64.tar.gz`;
     await fs.writeFile(path.join(dir, archive), "fake-archive");
     await execa("node", ["scripts/write-latest-json.mjs", dir], {
       env: {
         ...process.env,
-        REVIEWBATON_DOWNLOAD_BASE: "https://example.test/download/v0.1.0",
+        REVIEWBATON_DOWNLOAD_BASE: `https://example.test/download/v${version}`,
       },
     });
     const manifest = JSON.parse(await fs.readFile(path.join(dir, "latest.json"), "utf8")) as {
       version: string;
       assets: Record<string, { url: string; sha256: string }>;
     };
-    expect(manifest.version).toBe("0.1.0");
+    expect(manifest.version).toBe(version);
     expect(manifest.assets["linux-x64"]?.url).toBe(
-      "https://example.test/download/v0.1.0/reviewbaton-0.1.0-linux-x64.tar.gz",
+      `https://example.test/download/v${version}/reviewbaton-${version}-linux-x64.tar.gz`,
     );
     expect(manifest.assets["linux-x64"]?.sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(await fs.readFile(path.join(dir, "SHA256SUMS"), "utf8")).toContain(archive);

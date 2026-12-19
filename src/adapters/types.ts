@@ -48,6 +48,11 @@ export interface Adapter {
   parseSessionId(output: string): string | undefined;
 }
 
+export function positionalPrompt(args: string[], prompt: string): string[] {
+  args.push("--", prompt);
+  return args;
+}
+
 export function assertCapabilities(
   adapter: Adapter,
   input: { model?: string; effort?: Effort; resume?: boolean },

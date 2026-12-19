@@ -35,7 +35,17 @@ describe("adapter argv", () => {
     expect(spec.args).toContain("--resume");
     expect(spec.args).toContain("abc");
     expect(spec.args).toContain("acceptEdits");
+    expect(spec.args.at(-2)).toBe("--");
     expect(spec.args.at(-1)).toBe("PROMPT");
+  });
+
+  it("keeps a YAML-looking prompt from being parsed as a Claude option", () => {
+    const spec = claudeAdapter.buildArgv(
+      { ...base, prompt: "---\ntitle: 01\n---\nDo the work.", role: "developer", permission: "write" },
+      "claude",
+    );
+    expect(spec.args.at(-2)).toBe("--");
+    expect(spec.args.at(-1)?.startsWith("---")).toBe(true);
   });
 
   it("limits Copilot reviewer writes to the handoff file", () => {

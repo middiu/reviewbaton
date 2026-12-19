@@ -54,12 +54,20 @@ export async function resetPrompts(force: boolean): Promise<{ restored: string[]
   return { restored, skipped };
 }
 
+export function stripFrontMatter(text: string): string {
+  const normalized = text.replace(/^\uFEFF/, "");
+  if (!normalized.startsWith("---\n") && !normalized.startsWith("---\r\n")) return text;
+  const match = /\r?\n---\r?\n/.exec(normalized.slice(3));
+  if (!match || match.index === undefined) return text;
+  return normalized.slice(3 + match.index + match[0].length);
+}
+
 export async function loadUserPrompt(name: (typeof PROMPT_FILES)[number]): Promise<string> {
   const file = path.join(userPromptsDir(), name);
   if (!(await pathExists(file))) {
     throw new Error(`Missing prompt file: ${file}`);
   }
-  const text = await readText(file);
+  const text = stripFrontMatter(await readText(file));
   if (!text.trim()) {
     throw new Error(`Prompt file is empty: ${file}`);
   }
