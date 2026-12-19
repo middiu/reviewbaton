@@ -95,6 +95,9 @@ try {
     Copy-Item -Recurse (Join-Path $unpacked.FullName 'prompts') (Join-Path $dest 'prompts')
     Copy-Item -Recurse (Join-Path $unpacked.FullName 'templates') (Join-Path $dest 'templates')
     Copy-Item (Join-Path $unpacked.FullName 'package.json') (Join-Path $dest 'package.json')
+    $lockfile = Join-Path $unpacked.FullName 'package-lock.json'
+    if (-not (Test-Path $lockfile)) { throw 'source archive is missing package-lock.json' }
+    Copy-Item $lockfile (Join-Path $dest 'package-lock.json')
     Push-Location $dest
     try { npm ci --omit=dev } finally { Pop-Location }
   }

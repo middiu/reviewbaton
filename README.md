@@ -31,7 +31,7 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/middiu/reviewbaton/main/install.ps1 | iex
 ```
 
-The installer writes the binary, default config, and prompts under `~/.reviewbaton/` (`%USERPROFILE%\.reviewbaton\` on Windows). Re-running it upgrades the CLI and leaves customized prompts alone. Node 22+ is required.
+The installer writes the binary, default config, and prompts under `~/.reviewbaton/` (`%USERPROFILE%\.reviewbaton\` on Windows). Re-running it upgrades the CLI and leaves customized prompts alone. Node 22+ is required. If no GitHub release is published yet, the installer builds the current `main` branch from source.
 
 From a checkout:
 

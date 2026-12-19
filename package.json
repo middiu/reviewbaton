@@ -28,7 +28,8 @@
     "test:watch": "vitest",
     "lint": "eslint src tests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pack:release": "node scripts/pack-release.mjs"
+    "pack:release": "node scripts/pack-release.mjs",
+    "pack:manifest": "node scripts/write-latest-json.mjs"
   },
   "repository": {
     "type": "git",

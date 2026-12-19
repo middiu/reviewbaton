@@ -60,11 +60,15 @@ sha256_file() {
   fi
 }
 
+download() {
+  curl -fsSL --connect-timeout 15 --max-time 120 "$@"
+}
+
 install_from_release() {
   local version="$1"
   local base="$2"
   local archive="reviewbaton-${version}-${asset_key}.tar.gz"
-  curl -fsSL "$base/latest.json" -o "$tmpdir/latest.json" || return 1
+  download "$base/latest.json" -o "$tmpdir/latest.json" 2>/dev/null || return 1
   if [ -z "$version" ]; then
     version="$(node -p "JSON.parse(require('fs').readFileSync('$tmpdir/latest.json','utf8')).version")"
   fi
@@ -73,7 +77,7 @@ install_from_release() {
   url="$(node -e "const m=JSON.parse(require('fs').readFileSync('$tmpdir/latest.json','utf8')); const a=m.assets && m.assets['$asset_key']; if(!a) process.exit(2); process.stdout.write(a.url)")" || return 1
   local expected
   expected="$(node -e "const m=JSON.parse(require('fs').readFileSync('$tmpdir/latest.json','utf8')); process.stdout.write(m.assets['$asset_key'].sha256)")"
-  curl -fsSL "$url" -o "$tmpdir/$archive"
+  download "$url" -o "$tmpdir/$archive"
   local actual
   actual="$(sha256_file "$tmpdir/$archive")"
   if [ "$actual" != "$expected" ]; then
@@ -90,13 +94,19 @@ install_from_source() {
   local version
   version="${VERSION:-0.1.0-source}"
   echo "reviewbaton install: no published release found; building from source." >&2
-  curl -fsSL "https://github.com/middiu/reviewbaton/archive/refs/heads/main.tar.gz" -o "$tmpdir/src.tar.gz"
+  download "https://github.com/middiu/reviewbaton/archive/refs/heads/main.tar.gz" -o "$tmpdir/src.tar.gz"
   mkdir -p "$tmpdir/src"
   tar -xzf "$tmpdir/src.tar.gz" -C "$tmpdir/src" --strip-components=1
-  (cd "$tmpdir/src" && npm ci && npm run build)
+  if [ ! -f "$tmpdir/src/package-lock.json" ]; then
+    echo "reviewbaton install: source archive is missing package-lock.json" >&2
+    exit 1
+  fi
+  (cd "$tmpdir/src" && npm ci && npm run build) >&2
   mkdir -p "$HOME_DIR/versions/$version"
-  cp -R "$tmpdir/src/dist" "$tmpdir/src/prompts" "$tmpdir/src/templates" "$tmpdir/src/package.json" "$HOME_DIR/versions/$version/"
-  (cd "$HOME_DIR/versions/$version" && npm ci --omit=dev)
+  cp -R "$tmpdir/src/dist" "$tmpdir/src/prompts" "$tmpdir/src/templates" \
+    "$tmpdir/src/package.json" "$tmpdir/src/package-lock.json" \
+    "$HOME_DIR/versions/$version/"
+  (cd "$HOME_DIR/versions/$version" && npm ci --omit=dev) >&2
   printf '%s\n' "$version"
 }
 
