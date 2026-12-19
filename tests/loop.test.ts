@@ -14,9 +14,16 @@ async function setupProject() {
   const bin = path.join(dir, "bin");
   await fs.mkdir(bin);
   for (const name of ["claude", "copilot", "codex", "opencode", "agy"]) {
-    const target = path.join(bin, name);
-    await fs.writeFile(target, `#!/usr/bin/env bash\nexec node ${JSON.stringify(fake)} "$@"\n`);
-    await fs.chmod(target, 0o755);
+    if (process.platform === "win32") {
+      await fs.writeFile(
+        path.join(bin, `${name}.cmd`),
+        `@echo off\r\nnode "${fake}" %*\r\n`,
+      );
+    } else {
+      const target = path.join(bin, name);
+      await fs.writeFile(target, `#!/usr/bin/env bash\nexec node ${JSON.stringify(fake)} "$@"\n`);
+      await fs.chmod(target, 0o755);
+    }
   }
   await execa("git", ["init"], { cwd: dir });
   await execa("git", ["config", "user.email", "test@example.com"], { cwd: dir });

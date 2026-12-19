@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { execa } from "execa";
-import { gitInfo } from "../git/info.js";
+import { gitInfo, realpathOrResolve } from "../git/info.js";
 import { pathExists, readText } from "../util/fs.js";
 
 export interface IgnoreState {
@@ -17,7 +17,9 @@ export async function inspectIgnore(cwd: string, targetPath: string): Promise<Ig
   if (!info.repo || !info.root) {
     return { inRepo: false, ignored: false, tracked: false, relativePath: targetPath };
   }
-  const relativePath = path.relative(info.root, path.resolve(cwd, targetPath)) || path.basename(targetPath);
+  const cwdReal = await realpathOrResolve(cwd);
+  const targetReal = await realpathOrResolve(path.resolve(cwdReal, targetPath));
+  const relativePath = path.relative(info.root, targetReal) || path.basename(targetPath);
   if (relativePath.startsWith("..")) {
     return { inRepo: false, ignored: false, tracked: false, relativePath };
   }

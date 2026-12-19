@@ -1,5 +1,14 @@
+import fs from "node:fs/promises";
 import { execa } from "execa";
 import path from "node:path";
+
+export async function realpathOrResolve(target: string): Promise<string> {
+  try {
+    return await fs.realpath(target);
+  } catch {
+    return path.resolve(target);
+  }
+}
 
 export interface GitInfo {
   repo: boolean;
@@ -9,13 +18,14 @@ export interface GitInfo {
 }
 
 export async function gitInfo(cwd: string): Promise<GitInfo> {
-  const root = await execa("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { reject: false });
+  const resolvedCwd = await realpathOrResolve(cwd);
+  const root = await execa("git", ["-C", resolvedCwd, "rev-parse", "--show-toplevel"], { reject: false });
   if (root.exitCode !== 0) return { repo: false, dirty: false };
-  const branch = await execa("git", ["-C", cwd, "rev-parse", "--abbrev-ref", "HEAD"], { reject: false });
-  const status = await execa("git", ["-C", cwd, "status", "--porcelain"], { reject: false });
+  const branch = await execa("git", ["-C", resolvedCwd, "rev-parse", "--abbrev-ref", "HEAD"], { reject: false });
+  const status = await execa("git", ["-C", resolvedCwd, "status", "--porcelain"], { reject: false });
   return {
     repo: true,
-    root: root.stdout.trim(),
+    root: await realpathOrResolve(root.stdout.trim()),
     branch: branch.stdout.trim() || "HEAD",
     dirty: status.stdout.trim().length > 0,
   };
