@@ -264,6 +264,7 @@ Ink renders a column layout that fits 80×24 and grows on larger terminals. Wind
 Rules:
 
 - Never rely on colour alone. Pair colour with labels `P0` `P1` `P2`.
+- Colour the live dashboard: developer cyan, reviewer magenta, P0 red, P1 yellow, P2 blue, resolved green.
 - Keep the header and findings recap visible while the activity pane scrolls.
 - Show who is working as `DEVELOPER` or `REVIEWER`, plus the current iteration.
 - Summarize agent JSON into short activity lines. Do not dump `stream-json` into the live view.
