@@ -1,4 +1,7 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { execa } from "execa";
+import { which } from "../adapters/detect.js";
 import { redact } from "../log/redact.js";
 
 export interface LaunchResult {
@@ -17,7 +20,8 @@ export async function launchAgent(input: {
   onLine?: (line: string) => void;
   signal?: AbortSignal;
 }): Promise<LaunchResult> {
-  const child = execa(input.cmd, input.args, {
+  const resolved = await resolveSpawnCommand(input.cmd);
+  const child = execa(resolved.cmd, [...resolved.prefixArgs, ...input.args], {
     cwd: input.cwd,
     timeout: input.timeoutMs,
     reject: false,
@@ -53,6 +57,42 @@ export async function launchAgent(input: {
     timedOut,
     interrupted,
   };
+}
+
+export async function resolveSpawnCommand(
+  cmd: string,
+): Promise<{ cmd: string; prefixArgs: string[] }> {
+  const located = path.isAbsolute(cmd) || cmd.includes("/") || cmd.includes("\\") ? cmd : ((await which(cmd)) ?? cmd);
+  if (process.platform !== "win32" || !/\.(cmd|bat)$/i.test(located)) {
+    return { cmd: located, prefixArgs: [] };
+  }
+  return resolveWindowsShim(located);
+}
+
+export async function resolveWindowsShim(
+  shimPath: string,
+): Promise<{ cmd: string; prefixArgs: string[] }> {
+  const body = await fs.readFile(shimPath, "utf8");
+  const dir = path.dirname(shimPath);
+  const expanded = body
+    .replace(/%~dp0/gi, `${dir}${path.sep}`)
+    .replace(/%dp0%/gi, `${dir}${path.sep}`);
+
+  const nodeScript =
+    expanded.match(/node(?:\.exe)?"?\s+"([^"]+\.[cm]?js)"\s+%\*/i) ??
+    expanded.match(/"%_prog%"\s+"([^"]+\.[cm]?js)"\s+%\*/i);
+  if (nodeScript) {
+    return { cmd: process.execPath, prefixArgs: [path.resolve(dir, nodeScript[1])] };
+  }
+
+  const exe = expanded.match(/"([^"]+\.exe)"\s+%\*/i);
+  if (exe && !/node\.exe$/i.test(exe[1])) {
+    return { cmd: path.resolve(dir, exe[1]), prefixArgs: [] };
+  }
+
+  throw new Error(
+    `Cannot launch ${shimPath} with a multiline prompt on Windows. Install a native .exe for this CLI.`,
+  );
 }
 
 export function formatCommand(cmd: string, args: string[]): string {

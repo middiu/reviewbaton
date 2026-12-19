@@ -137,7 +137,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
           yolo: plan.role === "developer" ? options.developerYolo : false,
           handoffPath,
         },
-        detect.binary!,
+        detect.path ?? detect.binary!,
       );
       ui.log(formatCommand(spec.cmd, spec.args));
     }
@@ -255,7 +255,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
         yolo: role === "developer" ? options.developerYolo : false,
         handoffPath,
       },
-      detect.binary!,
+      detect.path ?? detect.binary!,
     );
 
     if (options.dryRun) {
@@ -296,7 +296,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
                 yolo: role === "developer" ? options.developerYolo : false,
                 handoffPath,
               },
-              detect.binary!,
+              detect.path ?? detect.binary!,
             );
 
       patch({ phase });

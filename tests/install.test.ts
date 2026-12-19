@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { execa } from "execa";
 import { describe, expect, it } from "vitest";
+import { resolveWindowsShim } from "../src/orchestrator/launch.js";
 
 describe("installers", () => {
   it("copies package-lock.json before the production npm ci", async () => {
@@ -35,5 +36,16 @@ describe("installers", () => {
     );
     expect(manifest.assets["linux-x64"]?.sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(await fs.readFile(path.join(dir, "SHA256SUMS"), "utf8")).toContain(archive);
+  });
+
+  it("resolves a Windows cmd shim to node plus the target script", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rb-shim-"));
+    const script = path.join(dir, "agent.mjs");
+    const shim = path.join(dir, "claude.cmd");
+    await fs.writeFile(script, "console.log('ok')\n");
+    await fs.writeFile(shim, `@echo off\r\nnode "${script}" %*\r\n`);
+    const resolved = await resolveWindowsShim(shim);
+    expect(resolved.cmd).toBe(process.execPath);
+    expect(resolved.prefixArgs).toEqual([script]);
   });
 });
