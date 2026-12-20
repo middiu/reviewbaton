@@ -1,21 +1,34 @@
 # reviewbaton
 
-Pass the review baton between two AI coding CLIs.
+`reviewbaton` is a local CLI that runs a developer AI coding agent and a reviewer AI coding agent as two separate tools, then keeps them in a review loop until the work is ready.
 
-`reviewbaton` runs a developer agent and a reviewer agent as separate tools. They share one markdown file, `HANDOFF.md`. The developer writes progress, the reviewer writes findings, the developer fixes, and the loop repeats until the stop gate passes.
+The two agents do not chat with each other. They share one markdown file, `HANDOFF.md`. You watch the loop in the terminal.
 
-This automates the manual prompt cycle in [`prompts/`](prompts/). After install, the CLI reads the editable copies in `~/.reviewbaton/prompts/`.
+## The problem
 
-## Status
+A common way to get better AI-written code is to split the work:
 
-v0.1 implements the terminal CLI, adapters, handoff protocol, installers, and auto-update.
+1. One agent implements the change.
+2. A different agent reviews it and writes findings.
+3. The first agent fixes those findings.
+4. Repeat until the review is clean enough.
 
-Supported CLIs: `claude`, `copilot`, `grok`, `cursor`, `codex`, `opencode`, `antigravity`.
+Doing that by hand means opening two CLIs, pasting the next prompt, waiting, reading `HANDOFF.md`, and switching tools again. It is easy to lose the iteration count, forget which agent is working, or let the author review their own work.
 
-- [Requirements](docs/REQUIREMENTS.md)
-- [Technical design](docs/DESIGN.md)
-- [Landscape: what already exists](docs/LANDSCAPE.md)
-- [Prompt review](docs/PROMPTS.md)
+`reviewbaton` automates that paste cycle. You choose the developer tool, the reviewer tool, and optionally a model and effort level for each. The CLI launches the right agent, checks `HANDOFF.md`, and stops when the review gate passes, the iteration limit is hit, or you quit.
+
+This is useful when you want a second opinion from a different product, for example Claude as the developer and Copilot as the reviewer, without turning the session into a general multi-agent chat.
+
+## What it does
+
+- Runs a developer turn, a reviewer turn, and a fix turn from the prompts in [`prompts/`](prompts/).
+- Lets the developer and reviewer be different CLIs: `claude`, `copilot`, `grok`, `cursor`, `codex`, `opencode`, `antigravity`.
+- Keeps the developer session alive across fix rounds when that CLI supports resume.
+- Shows a live terminal dashboard: who is working, the iteration, and remaining or resolved P0/P1/P2 findings.
+- Archives `HANDOFF.md` under `~/.reviewbaton/archives/` when the session ends.
+- Asks whether to commit the developer's file changes. The default answer is no.
+
+It does not replace the underlying CLIs, their logins, or their billing. It does not open a web UI, merge a pull request, or deploy anything.
 
 ## Install
 
@@ -41,21 +54,7 @@ npm run build
 node dist/cli.js --help
 ```
 
-The live view is a terminal UI in the current console. There is no web dashboard.
-
 `reviewbaton run` checks for updates on an interactive terminal and installs a newer release before the loop starts. Skip with `--no-update` or `REVIEWBATON_NO_UPDATE=1`. Force a check with `reviewbaton update`.
-
-## Prompts
-
-Edit:
-
-```text
-~/.reviewbaton/prompts/01-ask-the-developer-agent.md
-~/.reviewbaton/prompts/02-reviewer-prompt.md
-~/.reviewbaton/prompts/03-fix-handoff.md
-```
-
-`reviewbaton prompts` lists them. `reviewbaton prompts reset` restores the shipped defaults.
 
 ## Use
 
@@ -96,13 +95,36 @@ Other commands: `reviewbaton doctor`, `reviewbaton init`, `reviewbaton status`, 
 
 ## Loop
 
-1. Developer CLI writes plan and progress to `HANDOFF.md` and sets `awaiting_review`.
-2. Reviewer CLI inspects the code, writes P0/P1/P2 findings, and sets `awaiting_fix`.
-3. Developer CLI resumes, fixes, and either sets `done` or `awaiting_review`.
-4. The terminal UI shows iteration, phase, and a findings recap throughout. No browser is opened.
-5. If `HANDOFF.md` is not gitignored, the CLI asks to add it before agents start.
-6. When the session ends, `HANDOFF.md` is copied to `~/.reviewbaton/archives/` for later audit, and the CLI prints that path.
-7. If the developer changed files, the CLI lists them and asks whether to commit. The default answer is no.
+1. The developer CLI writes the plan and progress to `HANDOFF.md` and sets `awaiting_review`.
+2. The reviewer CLI inspects the code, writes P0/P1/P2 findings, and sets `awaiting_fix`.
+3. The developer CLI resumes, fixes, and either sets `done` or `awaiting_review`.
+4. The terminal UI shows the iteration, phase, and findings recap throughout.
+5. If `HANDOFF.md` is not gitignored, the CLI asks to add it before the agents start.
+6. When the session ends, `HANDOFF.md` is copied to `~/.reviewbaton/archives/` for later audit.
+7. If the developer changed files, the CLI lists them and asks whether to commit.
+
+## Prompts
+
+After install, edit the copies the CLI actually reads:
+
+```text
+~/.reviewbaton/prompts/01-ask-the-developer-agent.md
+~/.reviewbaton/prompts/02-reviewer-prompt.md
+~/.reviewbaton/prompts/03-fix-handoff.md
+```
+
+`reviewbaton prompts` lists them. `reviewbaton prompts reset` restores the shipped defaults.
+
+## Contributing
+
+Pull requests are welcome. Bug fixes, clearer docs, adapter fixes, tests, and small improvements to the loop or terminal UI are all useful.
+
+1. Fork the repo and create a branch.
+2. Make the change.
+3. Run `npm test` and `npm run lint`.
+4. Open a pull request that says what changed and why.
+
+If you are not sure whether an idea fits, open an issue or a pull request anyway. A focused change is easier to review than a large rewrite.
 
 ## Development
 
@@ -112,7 +134,14 @@ npm test
 npm run lint
 ```
 
-Tests use fake `claude` and `copilot` binaries. They do not call paid CLIs.
+Tests use fake agent binaries. They do not call paid CLIs.
+
+More detail:
+
+- [Requirements](docs/REQUIREMENTS.md)
+- [Technical design](docs/DESIGN.md)
+- [Landscape: what already exists](docs/LANDSCAPE.md)
+- [Prompt review](docs/PROMPTS.md)
 
 ## License
 
