@@ -1,6 +1,6 @@
 import path from "node:path";
 import { getAdapter, assertCapabilities } from "../adapters/index.js";
-import { changedPaths, gitSnapshot, isAllowedReviewPath } from "../git/info.js";
+import { changedPaths, gitInfo, gitSnapshot, isAllowedReviewPath } from "../git/info.js";
 import { captureWorktree, type WorktreeSnapshot } from "../git/worktree.js";
 import { ensureHandoff, markFailed } from "../handoff/template.js";
 import { validateHandoffText } from "../handoff/validate.js";
@@ -53,6 +53,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
   const handoffPath = path.resolve(cwd, config.handoff);
   await ensureHandoff(handoffPath);
 
+  const git = await gitInfo(cwd);
   const developer = getAdapter(config.developer.cli ?? "");
   const reviewer = getAdapter(config.reviewer.cli ?? "");
   assertCapabilities(developer, {
@@ -86,7 +87,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
   let resolvedTotal = emptyStats().resolved;
   const state: UiState = {
     project: path.basename(cwd),
-    branch: "",
+    branch: git.branch ?? "",
     startedAt: Date.now(),
     developer: label(config.developer),
     reviewer: label(config.reviewer),
@@ -158,13 +159,13 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       );
       ui.log(formatCommand(spec.cmd, spec.args));
     }
-    ui.stop();
+    await ui.stop();
     return { exitCode: 0, state: live, runId: run.id };
   }
 
   try {
     let current = await handoffNow();
-    patch({ status: current.status, branch: "" });
+    patch({ status: current.status, branch: git.branch ?? "" });
 
     if (options.fixOnly) {
       if (current.status !== "awaiting_fix") {
@@ -172,7 +173,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       }
       await turn("developer", "fix", "03-fix-handoff.md", ["awaiting_review", "done", "blocked"]);
       current = await handoffNow();
-      return finish(
+      return await finish(
         current.status === "done" || current.status === "awaiting_review" ? 0 : 2,
         current.status,
       );
@@ -204,7 +205,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       }
 
       if (options.reviewOnly) {
-        return finish(0, current.status);
+        return await finish(0, current.status);
       }
 
       const passed = gatePassed(config.until, current.findings.counts, false);
@@ -213,15 +214,15 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       patch({ status: current.status, session });
 
       if (current.status === "blocked") {
-        return finish(2, current.status);
+        return await finish(2, current.status);
       }
       if (current.status === "done") {
-        return finish(0, current.status);
+        return await finish(0, current.status);
       }
       if (passed && config.until !== "done") {
         // Close turn ran; if developer sent it back for review, continue unless this was the last iteration.
         if (current.status === "awaiting_review" && iteration === config.maxIterations) {
-          return finish(2, current.status);
+          return await finish(2, current.status);
         }
       }
       if (current.status !== "awaiting_review") {
@@ -230,11 +231,11 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
     }
 
     current = await handoffNow();
-    return finish(2, current.status);
+    return await finish(2, current.status);
   } catch (error) {
     if (error instanceof InterruptedError || options.abort.aborted) {
       patch({ phase: "failed", message: "interrupted" });
-      ui.stop();
+      await ui.stop();
       throw new InterruptedError();
     }
     const message = error instanceof Error ? error.message : String(error);
@@ -243,7 +244,7 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
       await writeText(handoffPath, markFailed(raw, message));
     }
     patch({ phase: "failed", status: "failed", message });
-    ui.stop();
+    await ui.stop();
     if (error instanceof ReviewbatonError) throw error;
     throw new ReviewbatonError(message);
   }
@@ -415,10 +416,10 @@ export async function runLoop(options: RunOptions): Promise<RunResult> {
     };
   }
 
-  function finish(exitCode: number, status: string): RunResult {
+  async function finish(exitCode: number, status: string): Promise<RunResult> {
     const phase = exitCode === 0 ? "done" : "failed";
     patch({ phase, status, session, iteration });
-    ui.stop();
+    await ui.stop();
     return { exitCode, state: live, runId: run.id };
   }
 }

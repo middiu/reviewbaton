@@ -28,6 +28,6 @@ export interface Ui {
   start(state: UiState): void;
   update(patch: Partial<UiState>): void;
   log(line: string): void;
-  stop(): void;
+  stop(): void | Promise<void>;
   confirm?(question: string, defaultYes?: boolean): Promise<boolean>;
 }

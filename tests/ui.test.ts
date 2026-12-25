@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { summarizeAgentLine } from "../src/ui/activity.js";
 import { bannerText } from "../src/ui/banner.js";
+import { printRecap } from "../src/ui/Plain.js";
+import type { UiState } from "../src/ui/types.js";
 import { VERSION } from "../src/version.js";
 import { diffFindings } from "../src/handoff/stats.js";
 import type { Finding } from "../src/types.js";
@@ -47,6 +49,40 @@ describe("dashboard banner", () => {
     expect(bannerText()).toBe(
       `reviewbaton  ·  v${VERSION}  ·  MIT  ·  middiu  ·  github.com/middiu/reviewbaton`,
     );
+  });
+});
+
+describe("session recap", () => {
+  it("ends with a newline so the archive line starts on its own line", () => {
+    const chunks: string[] = [];
+    const write = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      chunks.push(String(chunk));
+      return true;
+    }) as typeof process.stdout.write;
+    try {
+      const state: UiState = {
+        project: "sensgrid-app",
+        branch: "features/demo",
+        startedAt: Date.now(),
+        developer: "claude",
+        reviewer: "copilot",
+        iteration: 3,
+        maxIterations: 7,
+        phase: "done",
+        status: "done",
+        counts: { P0: 0, P1: 0, P2: 0 },
+        resolved: { P0: 0, P1: 0, P2: 2 },
+        opened: { P0: 0, P1: 0, P2: 0 },
+        unparsed: false,
+        findings: [],
+        activity: [],
+      };
+      printRecap(state, "/tmp/HANDOFF.md");
+    } finally {
+      process.stdout.write = write;
+    }
+    expect(chunks.join("")).toMatch(/status=done\n$/);
   });
 });
 

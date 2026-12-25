@@ -3,6 +3,7 @@ import { stdin, stdout } from "node:process";
 import type { Ui, UiState } from "./types.js";
 import { formatDuration } from "../util/duration.js";
 import { bannerText } from "./banner.js";
+import { restoreTerminalInput } from "./terminal.js";
 
 export class PlainUi implements Ui {
   private state?: UiState;
@@ -54,6 +55,7 @@ export class PlainUi implements Ui {
 
   async confirm(question: string, defaultYes = true): Promise<boolean> {
     if (!stdin.isTTY) return defaultYes;
+    restoreTerminalInput();
     const rl = readline.createInterface({ input: stdin, output: stdout });
     try {
       const suffix = defaultYes ? "[Y/n]" : "[y/N]";
@@ -78,18 +80,14 @@ export function printRecap(state: UiState, handoffPath: string): void {
   const resolved = state.counts
     ? `resolved  P0 ${state.resolved.P0}  P1 ${state.resolved.P1}  P2 ${state.resolved.P2}`
     : "";
-  stdout.write(
-    [
-      `reviewbaton  ${state.phase === "done" ? "done" : state.phase}`,
-      `iterations   ${state.iteration} / ${state.maxIterations}`,
-      `developer    ${state.developer}${state.session ? `  session ${state.session}` : ""}`,
-      `reviewer     ${state.reviewer}`,
-      `findings     ${remaining}`,
-      resolved ? `             ${resolved}` : "",
-      `handoff      ${handoffPath}  status=${state.status}`,
-      "",
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  );
+  const lines = [
+    `reviewbaton  ${state.phase === "done" ? "done" : state.phase}`,
+    `iterations   ${state.iteration} / ${state.maxIterations}`,
+    `developer    ${state.developer}${state.session ? `  session ${state.session}` : ""}`,
+    `reviewer     ${state.reviewer}`,
+    `findings     ${remaining}`,
+    resolved ? `             ${resolved}` : "",
+    `handoff      ${handoffPath}  status=${state.status}`,
+  ];
+  stdout.write(`${lines.filter(Boolean).join("\n")}\n`);
 }

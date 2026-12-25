@@ -3,6 +3,7 @@ import { render } from "ink";
 import { App } from "./App.js";
 import type { Ui, UiState } from "./types.js";
 import { PlainUi } from "./Plain.js";
+import { restoreTerminalInput } from "./terminal.js";
 
 export class InkUi implements Ui {
   private state?: UiState;
@@ -54,12 +55,20 @@ export class InkUi implements Ui {
     this.update({ activity });
   }
 
-  stop(): void {
-    this.instance?.unmount();
+  async stop(): Promise<void> {
+    const instance = this.instance;
     this.instance = undefined;
+    if (!instance) {
+      restoreTerminalInput();
+      return;
+    }
+    instance.unmount();
+    await instance.waitUntilExit();
+    restoreTerminalInput();
   }
 
   confirm(question: string, defaultYes = true): Promise<boolean> {
+    restoreTerminalInput();
     return this.fallback.confirm(question, defaultYes);
   }
 }

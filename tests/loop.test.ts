@@ -94,6 +94,10 @@ describe("orchestrator loop", () => {
     const handoff = await fs.readFile(path.join(dir, "HANDOFF.md"), "utf8");
     expect(handoff).toContain("status: done");
     expect(run.stdout).toContain("reviewbaton");
+    const branch = (await execa("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: dir })).stdout.trim();
+    expect(run.stdout).toContain(branch);
+    expect(run.stdout).not.toContain("no branch");
+    expect(run.stdout).toMatch(/status=done\nHANDOFF\.md archived for audit:/);
     const archives = await archivedHandoffs(run.home);
     expect(archives).toHaveLength(1);
     expect(await fs.readFile(archives[0]!, "utf8")).toContain("status: done");
